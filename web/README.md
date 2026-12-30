@@ -1,30 +1,20 @@
 # Meow Stack (Web)
 
-A standalone, zero-build-step browser version of **Meow Stack** ready for GitHub Pages. It runs directly with HTML, CSS, JavaScript ES modules, the bundled retro pixel fonts, and all 17 cat & goof sprites.
+`web/index.html` is a single, self-contained HTML file containing the complete **Meow Stack** game: HTML, CSS styling, JavaScript physics/audio/engine, both retro pixel fonts, the sky backdrop, favicon, and all 17 cat & goof sprites embedded directly inside it (653 KB total).
 
 ## Host on GitHub Pages
 
 ### Option A — Deploy straight from this repository
-1. Push this repository to GitHub (make sure the default branch is `main`).
+1. Push this repository to GitHub (default branch `main`).
 2. In your GitHub repo, go to **Settings → Pages**.
 3. Under **Build and deployment → Source**, choose **GitHub Actions**.
-4. The included `.github/workflows/deploy-web.yml` workflow will automatically publish the `./web` folder.
+4. `.github/workflows/deploy-web.yml` publishes `./web` automatically.
 
-### Option B — Standalone repo
-1. Copy everything inside this `web/` folder into a new GitHub repository root.
-2. In **Settings → Pages**, set **Source** to **Deploy from a branch**, pick `main` and `/ (root)`, and save.
-
-### Option C — Single HTML file
-Open or upload `web/meow-stack.html` on its own — it includes all CSS, JavaScript, fonts, and all 17 cat sprites embedded directly inside one self-contained file. It works even when double-clicked locally with no server required (or rename it to `index.html` in a GitHub repo).
+### Option B — Single-file repo
+Upload just `web/index.html` to any GitHub repository root and enable **GitHub Pages** from `main` / `/ (root)`.
 
 ## Run locally
-Because the game uses ES modules, open it through a local HTTP server:
-
-```bash
-python3 -m http.server 8000 --directory web
-```
-
-Then visit `http://localhost:8000`.
+Double-click `web/index.html` in any browser—no server needed!
 
 ## Controls
 - **Mouse / Touch:** Drag to aim, tap or click to drop
