@@ -112,6 +112,28 @@ html, body {
   cursor: not-allowed;
 }
 
+.px-btn > *, .mode-btn > * {
+  pointer-events: none;
+}
+
+.error-banner {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 9999;
+  background: #C62828;
+  color: #FFF6E5;
+  border: 3px solid #221A2C;
+  border-radius: 4px;
+  padding: 8px 10px;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
 .px-btn.mint {
   background: var(--mint);
   box-shadow: 0 5px 0 var(--mint-dark), 0 8px 0 var(--plum-outline);
@@ -802,6 +824,7 @@ html, body {
   </head>
   <body>
     <div class="app-shell">
+      <div id="error-banner" class="error-banner" hidden></div>
       <canvas id="game-canvas" aria-label="Meow Stack game canvas"></canvas>
 
       <!-- TITLE OVERLAY -->
@@ -1411,7 +1434,10 @@ const PIECE_KINDS = [
     isSpecialNyan: false,
   },
 ];
-const PIECE_BY_ID = Object.fromEntries(PIECE_KINDS.map((k) => [k.id, k]));
+const PIECE_BY_ID = {};
+for (let i = 0; i < PIECE_KINDS.length; i++) {
+  PIECE_BY_ID[PIECE_KINDS[i].id] = PIECE_KINDS[i];
+}
 function spriteUrlFor(kind) {
   const key = `assets/cats/cat_${kind.id}.png`; return EMBEDDED_SPRITES[key] || key;
 }
@@ -1440,12 +1466,11 @@ class StatsStore {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return this._default();
       const parsed = JSON.parse(raw);
-      return {
-        ...this._default(),
-        ...parsed,
-        discoveredIds: Array.isArray(parsed.discoveredIds) ? parsed.discoveredIds : [],
-      };
-    } catch {
+      const safe = parsed && typeof parsed === 'object' ? parsed : {};
+      return Object.assign({}, this._default(), safe, {
+        discoveredIds: Array.isArray(safe.discoveredIds) ? safe.discoveredIds : [],
+      });
+    } catch (_err) {
       return this._default();
     }
   }
@@ -1453,7 +1478,7 @@ class StatsStore {
   _save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.stats));
-    } catch {
+    } catch (_err) {
       // Ignore storage quota / privacy mode errors
     }
   }
@@ -2267,7 +2292,7 @@ class RetroAudio {
         const p = this.ctx.resume();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
-    } catch {
+    } catch (_err) {
       this.ctx = null;
     }
   }
@@ -2296,7 +2321,7 @@ class RetroAudio {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + durationSec + 0.01);
-    } catch {
+    } catch (_err) {
       // Ignore audio errors on restricted browsers
     }
   }
@@ -2319,7 +2344,7 @@ class RetroAudio {
         osc.start(t0);
         osc.stop(t0 + noteDur);
       });
-    } catch {
+    } catch (_err) {
       // Ignore audio errors on restricted browsers
     }
   }
@@ -2353,7 +2378,7 @@ class RetroAudio {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.12);
-    } catch {}
+    } catch (_err) {}
   }
 
   playBoing() {
@@ -2387,7 +2412,7 @@ class RetroAudio {
       osc.start(now);
       lfo.stop(now + 0.29);
       osc.stop(now + 0.29);
-    } catch {}
+    } catch (_err) {}
   }
 }
 
@@ -3145,10 +3170,13 @@ class GameRenderer {
   }
 
   resize() {
-    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const parent = this.canvas.parentElement;
+    const rect = parent
+      ? parent.getBoundingClientRect()
+      : { width: window.innerWidth || 390, height: window.innerHeight || 700 };
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.width = Math.max(1, rect.width);
-    this.height = Math.max(1, rect.height);
+    this.width = Math.max(1, rect.width || window.innerWidth || 390);
+    this.height = Math.max(1, rect.height || window.innerHeight || 700);
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     // Responsive framing: keep the cozy tower centered on wide desktop monitors too!
@@ -3196,7 +3224,7 @@ class GameRenderer {
         dw = h * imgRatio;
         dx = (w - dw) * 0.5;
       }
-      ctx.drawImage(this.backdrop, dx, dy, dw, dh);
+      try { ctx.drawImage(this.backdrop, dx, dy, dw, dh); } catch (_err) {}
       ctx.restore();
     }
 
@@ -3281,13 +3309,19 @@ class GameRenderer {
         }
 
         const sprite = this.sprites.get(engine.currentKind.id);
+        ctx.save();
+        ctx.translate(dropSX, dropSY);
+        ctx.rotate(rotRad);
         if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-          ctx.save();
-          ctx.translate(dropSX, dropSY);
-          ctx.rotate(rotRad);
-          ctx.drawImage(sprite, -pw * 0.5, -ph * 0.5, pw, ph);
-          ctx.restore();
+          try { ctx.drawImage(sprite, -pw * 0.5, -ph * 0.5, pw, ph); } catch (_err) {}
+        } else {
+          ctx.fillStyle = engine.currentKind.accentColor;
+          ctx.fillRect(-pw * 0.5, -ph * 0.5, pw, ph);
+          ctx.strokeStyle = COLORS.plumOutline;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(-pw * 0.5, -ph * 0.5, pw, ph);
         }
+        ctx.restore();
       }
     }
 
@@ -3327,14 +3361,20 @@ class GameRenderer {
       const sxScale = 1 + body.squash * 0.62;
       const syScale = 1 - body.squash * 0.48;
       const sprite = this.sprites.get(body.kind.id);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(rotRad);
+      ctx.scale(sxScale, syScale);
       if (sprite && sprite.complete && sprite.naturalWidth > 0) {
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(rotRad);
-        ctx.scale(sxScale, syScale);
-        ctx.drawImage(sprite, -bw * 0.5, -bh * 0.5, bw, bh);
-        ctx.restore();
+        try { ctx.drawImage(sprite, -bw * 0.5, -bh * 0.5, bw, bh); } catch (_err) {}
+      } else {
+        ctx.fillStyle = body.kind.accentColor;
+        ctx.fillRect(-bw * 0.5, -bh * 0.5, bw, bh);
+        ctx.strokeStyle = COLORS.plumOutline;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-bw * 0.5, -bh * 0.5, bw, bh);
       }
+      ctx.restore();
 
       if (body.expression === EXPRESSION.PANIC) {
         const dx = sx + bw * 0.34;
@@ -3635,8 +3675,23 @@ class GameRenderer {
 // === web/js/main.js ===
 // Entry point: connects GameEngine, GameRenderer, DOM overlays, pointer/touch drag, and keyboard controls.
 
+function showErrorBanner(msg) {
+  try {
+    const el = document.getElementById('error-banner');
+    if (el) {
+      el.hidden = false;
+      el.style.display = 'block';
+      el.textContent = 'Error: ' + String(msg);
+    }
+  } catch (_err) {}
+}
 
-
+window.addEventListener('error', (ev) => {
+  showErrorBanner(ev && ev.message ? ev.message : 'Unknown error');
+});
+window.addEventListener('unhandledrejection', (ev) => {
+  showErrorBanner(ev && ev.reason ? (ev.reason.message || ev.reason) : 'Unhandled error');
+});
 
 const canvas = document.getElementById('game-canvas');
 const statsStore = new StatsStore();
@@ -3680,6 +3735,7 @@ const goBestLine = document.getElementById('go-best-line');
 const goGuideLabel = document.getElementById('go-guide-label');
 
 const modeButtons = Array.from(document.querySelectorAll('[data-mode]'));
+let lastDexCount = -1;
 
 const engine = new GameEngine({
   audio,
@@ -3789,8 +3845,6 @@ function renderDex(stats) {
     dexGrid.appendChild(card);
   }
 }
-
-let lastDexCount = -1;
 
 function updateHud(snap) {
   const isTitle = snap.screen === SCREEN_STATE.TITLE;
@@ -3923,7 +3977,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (engine.screen !== SCREEN_STATE.PLAYING) return;
   audio.unlock();
   activePointerId = e.pointerId;
-  try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch {}
+  try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_err) {}
   dragTotal = 0;
   lastPointerX = e.clientX;
   lastPointerY = e.clientY;
@@ -4014,6 +4068,7 @@ function loop(ts) {
     renderer.render(engine);
   } catch (err) {
     console.error('Meow Stack frame error:', err);
+    showErrorBanner(err && err.message ? err.message : err);
   }
   requestAnimationFrame(loop);
 }
