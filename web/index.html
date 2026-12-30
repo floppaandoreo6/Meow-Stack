@@ -66,11 +66,16 @@ html, body {
 .app-shell {
   position: relative;
   width: 100%;
+  height: 100%;
+  height: 100vh;
   height: 100dvh;
+  min-height: 100vh;
   overflow: hidden;
 }
 
 #game-canvas {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -94,6 +99,7 @@ html, body {
   letter-spacing: 0.03em;
   color: var(--plum-outline);
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 0.06s ease, box-shadow 0.06s ease;
 }
 
@@ -187,7 +193,12 @@ html, body {
 /* Title overlay */
 .title-overlay {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -342,6 +353,7 @@ html, body {
   top: 0;
   left: 0;
   right: 0;
+  z-index: 12;
   padding: 10px 12px 0;
   display: flex;
   flex-direction: column;
@@ -467,6 +479,7 @@ html, body {
   bottom: 0;
   left: 0;
   right: 0;
+  z-index: 12;
   padding: 0 12px 14px;
   display: flex;
   flex-direction: column;
@@ -555,6 +568,10 @@ html, body {
 /* Modal overlays */
 .modal-overlay {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   background: rgba(34, 26, 44, 0.72);
   display: flex;
@@ -2240,13 +2257,18 @@ class RetroAudio {
 
   unlock() {
     if (typeof window === 'undefined') return;
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+        const p = this.ctx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {
+      this.ctx = null;
     }
   }
 
@@ -2257,41 +2279,49 @@ class RetroAudio {
   }
 
   _sweep(startFreq, endFreq, durationSec, vol, type) {
-    if (!this._ready()) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(startFreq, now);
-    osc.frequency.linearRampToValueAtTime(endFreq, now + durationSec);
+    try {
+      if (!this._ready()) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.linearRampToValueAtTime(endFreq, now + durationSec);
 
-    gain.gain.setValueAtTime(vol * 0.45, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+      gain.gain.setValueAtTime(vol * 0.45, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
 
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + durationSec + 0.01);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + durationSec + 0.01);
+    } catch {
+      // Ignore audio errors on restricted browsers
+    }
   }
 
   _arpeggio(freqs, noteDur, vol) {
-    if (!this._ready()) return;
-    const ctx = this.ctx;
-    const base = ctx.currentTime;
-    freqs.forEach((freq, i) => {
-      const t0 = base + i * noteDur;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(freq, t0);
-      gain.gain.setValueAtTime(vol * 0.28, t0);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + noteDur * 0.95);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + noteDur);
-    });
+    try {
+      if (!this._ready()) return;
+      const ctx = this.ctx;
+      const base = ctx.currentTime;
+      freqs.forEach((freq, i) => {
+        const t0 = base + i * noteDur;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(vol * 0.28, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + noteDur * 0.95);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + noteDur);
+      });
+    } catch {
+      // Ignore audio errors on restricted browsers
+    }
   }
 
   playClick() { this._sweep(680, 920, 0.055, 0.22, 'square'); }
@@ -2306,54 +2336,58 @@ class RetroAudio {
   playNyan() { this._arpeggio([659, 740, 880, 988, 1175, 1319, 1480, 1760], 0.055, 0.25); }
 
   playLand(combo = 0) {
-    if (!this._ready()) return;
-    const pitchMult = combo <= 1 ? 1 : 1 + Math.min(combo, 8) * 0.07;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(190 * pitchMult, now);
-    osc.frequency.linearRampToValueAtTime(289 * pitchMult, now + 0.05);
-    osc.frequency.linearRampToValueAtTime(190 * pitchMult, now + 0.11);
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.12);
+    try {
+      if (!this._ready()) return;
+      const pitchMult = combo <= 1 ? 1 : 1 + Math.min(combo, 8) * 0.07;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190 * pitchMult, now);
+      osc.frequency.linearRampToValueAtTime(289 * pitchMult, now + 0.05);
+      osc.frequency.linearRampToValueAtTime(190 * pitchMult, now + 0.11);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } catch {}
   }
 
   playBoing() {
-    if (!this._ready()) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const gain = ctx.createGain();
+    try {
+      if (!this._ready()) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      const gain = ctx.createGain();
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.linearRampToValueAtTime(500, now + 0.28);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.linearRampToValueAtTime(500, now + 0.28);
 
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(6.5, now);
-    lfoGain.gain.setValueAtTime(110, now);
-    lfoGain.gain.exponentialRampToValueAtTime(1, now + 0.28);
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(6.5, now);
+      lfoGain.gain.setValueAtTime(110, now);
+      lfoGain.gain.exponentialRampToValueAtTime(1, now + 0.28);
 
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
 
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
 
-    lfo.start(now);
-    osc.start(now);
-    lfo.stop(now + 0.29);
-    osc.stop(now + 0.29);
+      lfo.start(now);
+      osc.start(now);
+      lfo.stop(now + 0.29);
+      osc.stop(now + 0.29);
+    } catch {}
   }
 }
 
@@ -3129,7 +3163,12 @@ class GameRenderer {
   }
 
   render(engine) {
+    const rect = this.canvas.parentElement ? this.canvas.parentElement.getBoundingClientRect() : null;
+    if (rect && rect.width > 0 && rect.height > 0 && (Math.abs(rect.width - this.width) > 1 || Math.abs(rect.height - this.height) > 1)) {
+      this.resize();
+    }
     const ctx = this.ctx;
+    if (!ctx) return;
     const w = this.width;
     const h = this.height;
     const px = this.pxPerUnit;
@@ -3759,12 +3798,16 @@ function updateHud(snap) {
   const isPaused = snap.screen === SCREEN_STATE.PAUSED;
   const isGameOver = snap.screen === SCREEN_STATE.GAME_OVER;
 
-  titleOverlay.hidden = !isTitle;
-  topHud.hidden = !(isPlaying || isPaused);
-  bottomBar.hidden = !(isPlaying || isPaused);
-  pauseOverlay.hidden = !isPaused;
-  gameoverOverlay.hidden = !isGameOver;
-  dexOverlay.hidden = !snap.showGuide;
+  const setVisible = (el, visible, displayVal = '') => {
+    el.hidden = !visible;
+    el.style.display = visible ? displayVal : 'none';
+  };
+  setVisible(titleOverlay, isTitle, 'flex');
+  setVisible(topHud, isPlaying || isPaused, 'flex');
+  setVisible(bottomBar, isPlaying || isPaused, 'flex');
+  setVisible(pauseOverlay, isPaused, 'flex');
+  setVisible(gameoverOverlay, isGameOver, 'flex');
+  setVisible(dexOverlay, snap.showGuide, 'flex');
 
   setSoundIcon(titleSoundBtn, snap.stats.soundEnabled);
   setSoundIcon(hudSoundBtn, snap.stats.soundEnabled);
@@ -3880,7 +3923,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (engine.screen !== SCREEN_STATE.PLAYING) return;
   audio.unlock();
   activePointerId = e.pointerId;
-  canvas.setPointerCapture(e.pointerId);
+  try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch {}
   dragTotal = 0;
   lastPointerX = e.clientX;
   lastPointerY = e.clientY;
@@ -3926,6 +3969,11 @@ window.addEventListener('keydown', (e) => {
     if (engine.screen === SCREEN_STATE.PLAYING) engine.pauseGame();
     else if (engine.screen === SCREEN_STATE.PAUSED) engine.resumeGame();
   }
+  if (engine.screen === SCREEN_STATE.TITLE && !engine.showGuide && (e.code === 'Space' || e.code === 'Enter')) {
+    e.preventDefault();
+    engine.startGame();
+    return;
+  }
   if (engine.screen === SCREEN_STATE.PLAYING && !engine.showGuide) {
     if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'Enter') {
       e.preventDefault();
@@ -3961,8 +4009,12 @@ function loop(ts) {
     }
   }
 
-  engine.tick(dt);
-  renderer.render(engine);
+  try {
+    engine.tick(dt);
+    renderer.render(engine);
+  } catch (err) {
+    console.error('Meow Stack frame error:', err);
+  }
   requestAnimationFrame(loop);
 }
 
