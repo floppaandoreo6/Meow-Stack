@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="description" content="A cheerful physics stacking game featuring realistic meme cats, goofy props, and colorful retro arcade skies." />
+    <title>Meow Stack</title>
+    <link rel="icon" type="image/jpeg" href="assets/favicon.jpg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <canvas id="game-canvas" aria-label="Meow Stack game canvas"></canvas>
+
+      <!-- TITLE OVERLAY -->
+      <section id="title-overlay" class="title-overlay">
+        <div class="title-top-actions">
+          <button id="title-sound-btn" class="px-icon-btn" type="button" aria-label="Mute sound effects">SFX</button>
+        </div>
+
+        <div class="title-crest">
+          <h1 class="title-main">MEOW STACK</h1>
+          <div class="title-badge">MEME CAT CHAOS</div>
+        </div>
+
+        <div class="title-deck">
+          <div class="mode-row">
+            <button class="mode-btn selected" type="button" data-mode="STACK">
+              <span class="mode-name">STACK</span>
+              <span class="mode-hi">HI 0</span>
+            </button>
+            <button class="mode-btn" type="button" data-mode="GOOF">
+              <span class="mode-name">GOOF</span>
+              <span class="mode-hi">HI 0</span>
+            </button>
+            <button class="mode-btn" type="button" data-mode="ZEN">
+              <span class="mode-name">ZEN</span>
+              <span class="mode-hi">HI 0</span>
+            </button>
+          </div>
+
+          <button class="mode-btn duo" type="button" data-mode="BENGAL">
+            <img class="duo-sprite" src="assets/cats/cat_brown_bengal.png" alt="Hamilton the brown Bengal" />
+            <div class="duo-text">
+              <span class="mode-name">Hamilton n Sylvie</span>
+              <span class="mode-hi">HI 0</span>
+            </div>
+            <img class="duo-sprite" src="assets/cats/cat_silver_bengal.png" alt="Sylvie the silver Bengal" />
+          </button>
+
+          <div id="mode-desc" class="mode-desc">3 lives · Classic tower</div>
+
+          <div class="title-cta-row">
+            <button id="play-btn" class="px-btn mint" type="button">▶ PLAY</button>
+            <button id="guide-btn" class="px-btn purple" type="button">
+              <span id="guide-btn-text">DEX 0/17</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIVE TOP HUD -->
+      <header id="top-hud" class="top-hud" hidden>
+        <div class="top-hud-row">
+          <div class="score-card">
+            <div class="score-col">
+              <span class="score-label">SCORE</span>
+              <span id="hud-score" class="score-val">0</span>
+            </div>
+            <div class="score-col">
+              <span class="score-label cyan">HEIGHT</span>
+              <span id="hud-height" class="score-val">0m</span>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button id="hud-sound-btn" class="px-icon-btn" type="button" aria-label="Mute sound effects">SFX</button>
+            <button id="pause-btn" class="px-icon-btn pause" type="button" aria-label="Pause game">❚❚</button>
+          </div>
+        </div>
+
+        <div class="top-hud-row">
+          <div class="status-left">
+            <div id="hud-vitals"></div>
+            <div id="hud-biome" class="biome-pill">ROOFTOP</div>
+          </div>
+          <div class="status-right">
+            <div id="hud-wind" class="wind-pill" hidden>GUST!</div>
+            <div id="hud-combo" class="combo-pill" hidden>x2</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- ACTIVE BOTTOM ACTION BAR -->
+      <footer id="bottom-bar" class="bottom-bar" hidden>
+        <div id="controls-hint" class="controls-hint">
+          DRAG / ←→ TO AIM · TAP / SPACE TO DROP · R TO FLIP
+        </div>
+
+        <div class="action-row">
+          <div class="action-col">
+            <div class="next-pill">
+              <span>NEXT</span>
+              <img id="next-sprite" src="assets/cats/cat_box_cat.png" alt="Next piece" />
+            </div>
+            <button id="flip-btn" class="px-btn cyan" type="button">↻ FLIP</button>
+          </div>
+
+          <button id="drop-btn" class="px-btn orange drop-btn" type="button">↓ DROP</button>
+
+          <div class="action-col">
+            <div class="nip-meter" aria-label="Catnip sticky glue charge">
+              <div id="nip-fill" class="nip-fill"></div>
+            </div>
+            <button id="nip-btn" class="px-btn nip-btn" type="button" disabled>
+              ✦ <span id="nip-btn-label">NIP</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <!-- PAUSE OVERLAY -->
+      <section id="pause-overlay" class="modal-overlay" hidden>
+        <div class="pixel-panel">
+          <h2 class="panel-heading">PAUSED</h2>
+          <button id="resume-btn" class="px-btn mint" type="button">▶ RESUME</button>
+          <button id="pause-retry-btn" class="px-btn orange" type="button">↻ RETRY</button>
+          <button id="pause-menu-btn" class="px-btn surface" type="button">⌂ MENU</button>
+        </div>
+      </section>
+
+      <!-- GAME OVER OVERLAY -->
+      <section id="gameover-overlay" class="modal-overlay" hidden>
+        <div class="pixel-panel">
+          <div id="go-new-best" class="go-new-best" hidden>★ NEW BEST!</div>
+          <h2 id="go-title" class="go-title">TUMBLED!</h2>
+          <img class="go-cat" src="assets/cats/cat_mochi_tabby.png" alt="Chonk Tabby" />
+
+          <div class="summary-grid">
+            <div class="summary-stat">
+              <span class="lbl">SCORE</span>
+              <span id="go-score" class="val gold">0</span>
+            </div>
+            <div class="summary-stat">
+              <span class="lbl">HEIGHT</span>
+              <span id="go-height" class="val cyan">0m</span>
+            </div>
+            <div class="summary-stat">
+              <span class="lbl">STACKED</span>
+              <span id="go-stacked" class="val mint">0</span>
+            </div>
+          </div>
+
+          <div id="go-best-line" class="go-best-line">BEST (STACK): 0</div>
+
+          <div class="go-cta-row">
+            <button id="go-retry-btn" class="px-btn mint" type="button">↻ RETRY</button>
+            <button id="go-menu-btn" class="px-btn orange" type="button">⌂ MENU</button>
+          </div>
+
+          <button id="go-guide-btn" class="px-btn purple" type="button">
+            <span id="go-guide-label">DEX (0/17)</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- MEME CAT DEX MODAL -->
+      <section id="dex-overlay" class="modal-overlay" hidden>
+        <div class="pixel-panel dex-panel">
+          <div class="dex-header">
+            <div>
+              <h2 class="panel-heading">MEME CAT DEX</h2>
+              <div id="dex-summary" class="dex-summary">FOUND 0/17 · MAX ALTITUDE 0m</div>
+            </div>
+            <button id="dex-close-btn" class="px-icon-btn close" type="button" aria-label="Close">✕</button>
+          </div>
+          <div id="dex-grid" class="dex-grid"></div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

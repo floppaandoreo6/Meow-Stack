@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="plum_dark">#FF221A2C</color>
+    <color name="plum_icon_bg">#FF332347</color>
+    <color name="cream">#FFFFF6E5</color>
+    <color name="orange_tabby">#FFFF9F43</color>
+    <color name="pink_bubblegum">#FFFF6B9D</color>
+    <color name="mint_leaf">#FF2ED573</color>
+    <color name="butter_gold">#FFFFD93D</color>
+    <color name="sky_cyan">#FF48DBFB</color>
+</resources>
