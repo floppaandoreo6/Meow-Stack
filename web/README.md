@@ -14,6 +14,9 @@ A standalone, zero-build-step browser version of **Meow Stack** ready for GitHub
 1. Copy everything inside this `web/` folder into a new GitHub repository root.
 2. In **Settings → Pages**, set **Source** to **Deploy from a branch**, pick `main` and `/ (root)`, and save.
 
+### Option C — Single HTML file
+Open or upload `web/meow-stack.html` on its own — it includes all CSS, JavaScript, fonts, and all 17 cat sprites embedded directly inside one self-contained file. It works even when double-clicked locally with no server required (or rename it to `index.html` in a GitHub repo).
+
 ## Run locally
 Because the game uses ES modules, open it through a local HTTP server:
 
